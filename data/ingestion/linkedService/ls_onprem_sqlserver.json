@@ -1,0 +1,33 @@
+{
+    "name": "ls_onprem_sqlserver",
+    "properties": {
+        "type": "SqlServer",
+        "version": "2.0",
+        "parameters": {
+            "database_name": {
+                "type": "string"
+            }
+        },
+        "typeProperties": {
+            "server": "localhost",
+            "database": "@{linkedService().database_name}",
+            "encrypt": "mandatory",
+            "trustServerCertificate": true,
+            "authenticationType": "SQL",
+            "userName": "adf_sync",
+            "password": {
+                "type": "AzureKeyVaultSecret",
+                "store": {
+                    "referenceName": "ls_keyvault",
+                    "type": "LinkedServiceReference"
+                },
+                "secretName": "focusdb-sql-password"
+            }
+        },
+        "connectVia": {
+            "referenceName": "ir-shir-onprem",
+            "type": "IntegrationRuntimeReference"
+        },
+        "annotations": []
+    }
+}

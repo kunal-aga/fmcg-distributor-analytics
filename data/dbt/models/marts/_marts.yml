@@ -1,0 +1,42 @@
+version: 2
+
+# Wide tables for Claude and people. They only join, rename and sum warehouse models.
+# Amounts, rates and quantities in the line's or base unit are decimals with 2 places; bulk-unit quantities and
+# base_units_per_bulk_unit have 4. Each value is rounded once where it enters the marts, and totals sum the rounded values.
+models:
+  - name: sales_lines
+    description: One row per sales line, all databases; returns are negative rows. Quantities in the line's unit, in base units and in bulk units; amounts before and with GST.
+  - name: sales_invoices
+    description: One row per sales invoice or sales return, all databases.
+    data_tests:
+      - unique:
+          column_name: "source_database || '-' || header_id"
+  - name: purchase_lines
+    description: One row per purchase line, all databases; returns are negative rows. discount_amount is the line discount.
+  - name: purchase_vouchers
+    description: One row per purchase voucher or return, all databases. voucher_amount is what the voucher posts to the supplier; voucher_discount_amount is the voucher-level discount (QPS, cash discount).
+    data_tests:
+      - unique:
+          column_name: "source_database || '-' || header_id"
+  - name: stock_on_hand
+    description: Stock per product in the newest database (opening stock plus movements), in base and bulk units. estimated_stock_value uses the latest purchase rate, because Focus has no cost price.
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+  - name: account_balances
+    description: Balance per account in the newest database (opening balance plus postings). balance = debit - credit; positive (Dr) means the account owes us or is an asset, negative (Cr) that we owe.
+    columns:
+      - name: account_id
+        data_tests: [unique, not_null]
+  - name: account_statement
+    description: Every posting with its running balance within each database (debit - credit, starting from the opening balance).
+  - name: products
+    description: One row per product with its sales totals across all databases (returns netted off).
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+  - name: open_bills
+    description: One row per bill still open on a bill-wise account in the newest database (Focus Refrn), including bills carried over in opening balances. open_amount = debit - credit (Dr the account owes us, Cr we owe it). days_past_due counts from the due date (the bill date if none) to as_of_date, the newest voucher date in the data. Accounts not kept bill by bill have no rows; use account_balances for them.
+    data_tests:
+      - unique:
+          column_name: "source_database || '-' || account_id || '-' || bill_id"

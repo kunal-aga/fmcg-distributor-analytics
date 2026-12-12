@@ -1,0 +1,37 @@
+{
+    "Microsoft.DataFactory/factories/pipelines": {
+        "properties": {
+            "parameters": {
+                "database_name": {
+                    "defaultValue": "="
+                },
+                "dbt_job_name": {
+                    "defaultValue": "="
+                },
+                "dbt_resource_group": {
+                    "defaultValue": "="
+                }
+            }
+        }
+    },
+    "Microsoft.DataFactory/factories/integrationRuntimes": {
+        "properties": {
+            "typeProperties": {
+                "linkedInfo": {
+                    "resourceId": "="
+                }
+            }
+        }
+    },
+    "Microsoft.DataFactory/factories/linkedServices": {
+        "*": {
+            "properties": {
+                "typeProperties": {
+                    "baseUrl": "=",
+                    "url": "=",
+                    "server": "="
+                }
+            }
+        }
+    }
+}

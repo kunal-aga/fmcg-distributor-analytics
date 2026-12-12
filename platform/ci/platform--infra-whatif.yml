@@ -1,0 +1,79 @@
+# On PRs that touch infra: run what-if for dev and prod and post each as a PR comment. Never deploys;
+# sp-github-platform-<env> has only Reader plus the what-if role.
+name: infra-whatif
+
+on:
+  pull_request:
+    paths:
+      - infra/**
+      - .github/workflows/infra-whatif.yml
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+jobs:
+  whatif-dev:
+    runs-on: ubuntu-latest
+    env:
+      AZURE_CORE_NO_COLOR: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID_DEV }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: What-if
+        run: |
+          {
+            echo "## What-if: dev"
+            echo '### Core (`infra/dev.bicepparam`)'
+            echo '```'
+            az deployment sub what-if -l westus2 -n <org>-infra-dev -p infra/dev.bicepparam --validation-level ProviderNoRbac 2>&1
+            echo '```'
+            echo '### SHIR link (`infra/shir-link/dev.bicepparam`)'
+            echo '```'
+            az deployment sub what-if -l westus2 -n <org>-shir-link-dev -p infra/shir-link/dev.bicepparam --validation-level ProviderNoRbac 2>&1
+            echo '```'
+          } | head -c 60000 > whatif.md
+
+      - name: Post to PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr comment ${{ github.event.pull_request.number }} --body-file whatif.md
+
+  whatif-prod:
+    runs-on: ubuntu-latest
+    env:
+      AZURE_CORE_NO_COLOR: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID_PROD }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: What-if
+        run: |
+          {
+            echo "## What-if: prod"
+            echo '### Core (`infra/prod.bicepparam`)'
+            echo '```'
+            az deployment sub what-if -l westus2 -n <org>-infra-prod -p infra/prod.bicepparam --validation-level ProviderNoRbac 2>&1
+            echo '```'
+            echo '### SHIR link (`infra/shir-link/prod.bicepparam`)'
+            echo '```'
+            az deployment sub what-if -l westus2 -n <org>-shir-link-prod -p infra/shir-link/prod.bicepparam --validation-level ProviderNoRbac 2>&1
+            echo '```'
+          } | head -c 60000 > whatif.md
+
+      - name: Post to PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr comment ${{ github.event.pull_request.number }} --body-file whatif.md

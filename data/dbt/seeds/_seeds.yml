@@ -1,0 +1,60 @@
+version: 2
+
+# Hand-curated reference data. These CSVs are the master copy (the old Excel sheets are retired): edit them in a PR.
+# In this showcase the CSVs are synthetic samples with the real columns; the real ones hold the business's own names.
+# Keys match the Focus master IDs, which stay the same across yearly databases.
+seeds:
+  - name: ref_products
+    description: Cleaned names, brand and category for products that have sold. focus_product_name only helps a person find the row; models do not use it.
+    config:
+      column_types:
+        product_id: integer
+        focus_product_name: varchar
+        product_name: varchar
+        base_product_name: varchar
+        product_category: varchar
+        size_measure: decimal(10, 3)
+        size_unit: varchar
+    columns:
+      - name: product_id
+        description: Focus mr001.MasterId.
+        data_tests:
+          - unique
+          - not_null
+      - name: product_name
+        data_tests:
+          - not_null
+      - name: base_product_name
+        description: Brand, for grouping. One category per base product (see tests/).
+        data_tests:
+          - not_null
+      - name: product_category
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [Agarbatti, Biscuits, Chocolate, Cleaning, Clothes washing, Diapers, Dish washing, Ghee, Hair oil, Instant noodles, Masala, Medicine, Milk powder, Other, Other consumer goods, Other edibles, Powder, Shampoo, Skin care, Soap, Tea, Tooth brush, Tooth paste]
+
+  - name: ref_accounts
+    description: Cleaned names and types for accounts that have transactions. focus_account_name only helps a person find the row; models do not use it.
+    config:
+      column_types:
+        account_id: integer
+        focus_account_name: varchar
+        account_name: varchar
+        account_type: varchar
+    columns:
+      - name: account_id
+        description: Focus mr000.MasterId.
+        data_tests:
+          - unique
+          - not_null
+      - name: account_name
+        data_tests:
+          - not_null
+      - name: account_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [Customer, Supplier, Supplier + Customer, Sales, Purchases, Tax, Expense, Bank/Cash, UPI]

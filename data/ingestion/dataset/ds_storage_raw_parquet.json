@@ -1,0 +1,38 @@
+{
+    "name": "ds_storage_raw_parquet",
+    "properties": {
+        "type": "Parquet",
+        "linkedServiceName": {
+            "referenceName": "ls_storage",
+            "type": "LinkedServiceReference"
+        },
+        "parameters": {
+            "database_name": {
+                "type": "string"
+            },
+            "table_name": {
+                "type": "string"
+            },
+            "load_time": {
+                "type": "string"
+            }
+        },
+        "typeProperties": {
+            "location": {
+                "type": "AzureBlobFSLocation",
+                "fileSystem": "focus-erp-data-raw",
+                "folderPath": {
+                    "value": "@concat('database=', toLower(dataset().database_name), '/', dataset().table_name, '/load_time=', dataset().load_time)",
+                    "type": "Expression"
+                },
+                "fileName": {
+                    "value": "@concat(dataset().table_name, '.parquet')",
+                    "type": "Expression"
+                }
+            },
+            "compressionCodec": "snappy"
+        },
+        "schema": [],
+        "annotations": []
+    }
+}

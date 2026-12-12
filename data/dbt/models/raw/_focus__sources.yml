@@ -1,0 +1,18 @@
+version: 2
+
+sources:
+  - name: focus
+    description: Raw ERP tables copied by the data-factory pipelines (data/ingestion), read straight from the Parquet files in storage. Every database and every ingestion run is kept; the columns database and load_time (from the folder names) say which.
+    config:
+      external_location: "read_parquet('az://focus-erp-data-raw/database=*/{name}/load_time=*/{name}.parquet', hive_partitioning = true)"
+    tables:
+      - name: data
+      - name: header
+      - name: header2
+      - name: indta
+      - name: mr000
+      - name: mr001
+      - name: units
+      - name: vtypes
+      - name: Refrn
+      - name: u0001

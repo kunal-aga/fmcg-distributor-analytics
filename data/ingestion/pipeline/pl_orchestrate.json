@@ -1,0 +1,209 @@
+{
+    "name": "pl_orchestrate",
+    "properties": {
+        "description": "Daily chain: check the SHIR can reach the SQL Server, run pl_ingest_full_copy, then run the dbt Container Apps job and fail if it doesn't succeed.",
+        "folder": {
+            "name": "orchestrate"
+        },
+        "parameters": {
+            "database_name": {
+                "type": "string",
+                "defaultValue": "Focus5077"
+            },
+            "dbt_job_name": {
+                "type": "string",
+                "defaultValue": "caj-<org>-dbt-dev"
+            },
+            "dbt_resource_group": {
+                "type": "string",
+                "defaultValue": "rg-<org>-dev"
+            },
+            "subscription_id": {
+                "type": "string",
+                "defaultValue": "<subscription-id>"
+            }
+        },
+        "variables": {
+            "dbt_status": {
+                "type": "String"
+            }
+        },
+        "activities": [
+            {
+                "name": "precheck_sqlserver",
+                "description": "SELECT 1 through the SHIR, so an offline SHIR fails here instead of in the copy.",
+                "type": "Lookup",
+                "policy": {
+                    "timeout": "0.00:10:00",
+                    "retry": 0
+                },
+                "typeProperties": {
+                    "source": {
+                        "type": "SqlServerSource",
+                        "sqlReaderQuery": "SELECT 1 AS ok"
+                    },
+                    "dataset": {
+                        "referenceName": "ds_onprem_sqlserver_table",
+                        "type": "DatasetReference",
+                        "parameters": {
+                            "database_name": {
+                                "value": "@pipeline().parameters.database_name",
+                                "type": "Expression"
+                            },
+                            "table_name": "unused"
+                        }
+                    }
+                }
+            },
+            {
+                "name": "run_ingestion",
+                "type": "ExecutePipeline",
+                "dependsOn": [
+                    {
+                        "activity": "precheck_sqlserver",
+                        "dependencyConditions": ["Succeeded"]
+                    }
+                ],
+                "typeProperties": {
+                    "pipeline": {
+                        "referenceName": "pl_ingest_full_copy",
+                        "type": "PipelineReference"
+                    },
+                    "waitOnCompletion": true,
+                    "parameters": {
+                        "database_name": {
+                            "value": "@pipeline().parameters.database_name",
+                            "type": "Expression"
+                        }
+                    }
+                }
+            },
+            {
+                "name": "start_dbt_job",
+                "description": "Starts one execution of the dbt job. No retry, so dbt never runs twice.",
+                "type": "WebActivity",
+                "dependsOn": [
+                    {
+                        "activity": "run_ingestion",
+                        "dependencyConditions": ["Succeeded"]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.00:10:00",
+                    "retry": 0
+                },
+                "typeProperties": {
+                    "method": "POST",
+                    "url": {
+                        "value": "https://management.azure.com/subscriptions/@{pipeline().parameters.subscription_id}/resourceGroups/@{pipeline().parameters.dbt_resource_group}/providers/Microsoft.App/jobs/@{pipeline().parameters.dbt_job_name}/start?api-version=2026-07-01",
+                        "type": "Expression"
+                    },
+                    "body": {},
+                    "authentication": {
+                        "type": "MSI",
+                        "resource": "https://management.azure.com/"
+                    }
+                }
+            },
+            {
+                "name": "wait_for_dbt",
+                "description": "Polls the execution every 30 s until it reaches a final state. The job itself times out at 30 min.",
+                "type": "Until",
+                "dependsOn": [
+                    {
+                        "activity": "start_dbt_job",
+                        "dependencyConditions": ["Succeeded"]
+                    }
+                ],
+                "typeProperties": {
+                    "expression": {
+                        "value": "@contains(createArray('Succeeded', 'Failed', 'Stopped', 'Degraded'), variables('dbt_status'))",
+                        "type": "Expression"
+                    },
+                    "timeout": "0.00:40:00",
+                    "activities": [
+                        {
+                            "name": "wait_30s",
+                            "type": "Wait",
+                            "typeProperties": {
+                                "waitTimeInSeconds": 30
+                            }
+                        },
+                        {
+                            "name": "get_dbt_execution",
+                            "type": "WebActivity",
+                            "dependsOn": [
+                                {
+                                    "activity": "wait_30s",
+                                    "dependencyConditions": ["Succeeded"]
+                                }
+                            ],
+                            "policy": {
+                                "timeout": "0.00:10:00",
+                                "retry": 0
+                            },
+                            "typeProperties": {
+                                "method": "GET",
+                                "url": {
+                                    "value": "https://management.azure.com/subscriptions/@{pipeline().parameters.subscription_id}/resourceGroups/@{pipeline().parameters.dbt_resource_group}/providers/Microsoft.App/jobs/@{pipeline().parameters.dbt_job_name}/executions/@{activity('start_dbt_job').output.name}?api-version=2026-07-01",
+                                    "type": "Expression"
+                                },
+                                "authentication": {
+                                    "type": "MSI",
+                                    "resource": "https://management.azure.com/"
+                                }
+                            }
+                        },
+                        {
+                            "name": "set_dbt_status",
+                            "type": "SetVariable",
+                            "dependsOn": [
+                                {
+                                    "activity": "get_dbt_execution",
+                                    "dependencyConditions": ["Succeeded"]
+                                }
+                            ],
+                            "typeProperties": {
+                                "variableName": "dbt_status",
+                                "value": {
+                                    "value": "@activity('get_dbt_execution').output.properties.status",
+                                    "type": "Expression"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "name": "check_dbt_status",
+                "type": "IfCondition",
+                "dependsOn": [
+                    {
+                        "activity": "wait_for_dbt",
+                        "dependencyConditions": ["Succeeded"]
+                    }
+                ],
+                "typeProperties": {
+                    "expression": {
+                        "value": "@equals(variables('dbt_status'), 'Succeeded')",
+                        "type": "Expression"
+                    },
+                    "ifFalseActivities": [
+                        {
+                            "name": "fail_dbt",
+                            "type": "Fail",
+                            "typeProperties": {
+                                "message": {
+                                    "value": "dbt job execution @{activity('start_dbt_job').output.name} ended with status @{variables('dbt_status')}.",
+                                    "type": "Expression"
+                                },
+                                "errorCode": "DbtJobFailed"
+                            }
+                        }
+                    ]
+                }
+            }
+        ],
+        "annotations": []
+    }
+}

@@ -1,0 +1,12 @@
+{
+    "name": "ir-shir-onprem",
+    "properties": {
+        "type": "SelfHosted",
+        "typeProperties": {
+            "linkedInfo": {
+                "resourceId": "/subscriptions/<subscription-id>/resourceGroups/rg-legacy-bi/providers/Microsoft.DataFactory/factories/adf-legacy/integrationRuntimes/shir-dev",
+                "authorizationType": "Rbac"
+            }
+        }
+    }
+}

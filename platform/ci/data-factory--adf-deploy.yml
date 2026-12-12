@@ -1,0 +1,90 @@
+# On merge to main: export the factory JSON as an ARM template and deploy it to prod. No gate.
+name: adf-deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - adf/**
+      - build/**
+      - .github/workflows/adf-*.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: adf-deploy-prod
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      DEV_FACTORY_ID: /subscriptions/${{ vars.AZURE_SUBSCRIPTION_ID }}/resourceGroups/rg-<org>-dev/providers/Microsoft.DataFactory/factories/adf-<org>-dev
+    defaults:
+      run:
+        working-directory: build
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: build/package-lock.json
+
+      - run: npm ci
+
+      - name: Validate and export ARM template
+        run: npm run build export "$GITHUB_WORKSPACE/adf" "$DEV_FACTORY_ID" ArmTemplate
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arm-template
+          path: build/ArmTemplate
+
+  deploy-prod:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: arm-template
+          path: arm
+
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID_PROD }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # A deploy fails if it changes a started trigger, and ARM leaves triggers stopped.
+      - name: Stop started triggers
+        run: |
+          az extension add --name datafactory --only-show-errors
+          for t in $(az datafactory trigger list -g rg-<org>-prod --factory-name adf-<org>-prod --query "[?properties.runtimeState=='Started'].name" -o tsv); do
+            az datafactory trigger stop -g rg-<org>-prod --factory-name adf-<org>-prod --name "$t"
+          done
+
+      - name: Deploy to adf-<org>-prod
+        run: |
+          az deployment group create \
+            --resource-group rg-<org>-prod \
+            --name <org>-adf-prod \
+            --template-file arm/ARMTemplateForFactory.json \
+            --parameters arm/ARMTemplateParametersForFactory.json \
+            --parameters \
+              factoryName=adf-<org>-prod \
+              pl_ingest_full_copy_properties_parameters_database_name_defaultValue=Focus5078 \
+              pl_orchestrate_properties_parameters_database_name_defaultValue=Focus5078 \
+              pl_orchestrate_properties_parameters_dbt_job_name_defaultValue=caj-<org>-dbt-prod \
+              pl_orchestrate_properties_parameters_dbt_resource_group_defaultValue=rg-<org>-prod \
+              ls_keyvault_properties_typeProperties_baseUrl=https://kv-<org>-prod.vault.azure.net/ \
+              ls_onprem_sqlserver_properties_typeProperties_server=localhost,1433 \
+              ls_storage_properties_typeProperties_url=https://storage<org>prod.dfs.core.windows.net/ \
+              ir-shir-onprem_properties_typeProperties_linkedInfo_resourceId=/subscriptions/${{ vars.AZURE_SUBSCRIPTION_ID }}/resourceGroups/rg-legacy-bi/providers/Microsoft.DataFactory/factories/adf-legacy/integrationRuntimes/shir-onprem
+
+      - name: Start the daily trigger
+        run: az datafactory trigger start -g rg-<org>-prod --factory-name adf-<org>-prod --name tr_orchestrate_daily_2000ist

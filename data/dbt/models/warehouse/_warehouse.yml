@@ -1,0 +1,83 @@
+version: 2
+
+# Star schema at the finest grain; every business rule lives here. Dims are keyed on the Focus ID alone, facts on source_database plus the Focus line.
+models:
+  - name: dim_date
+    description: One row per day from the first to the last voucher date. fiscal_year runs April to March and is named by its starting year.
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+
+  - name: dim_product
+    description: One row per product, from the newest database it appears in; Focus group rows are left out. Curated name, brand and category from ref_products; uncurated products use the Focus name and category Uncategorized. mrp is the current price from the Focus name. focus_product_group is Focus's group (mostly the company), empty for most products. hsn_code from Focus's GST fields.
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+
+  - name: dim_account
+    description: One row per customer, supplier or ledger account, from the newest database it appears in; Focus group rows are left out. Curated name and type from ref_accounts; uncurated accounts use the Focus name and type Uncategorized. focus_account_group is Focus's group (SUNDRY DEBTORS, CASH & BANK ACCOUNT, ...).
+    columns:
+      - name: account_id
+        data_tests: [unique, not_null]
+
+  - name: dim_voucher_type
+    description: One row per voucher type. voucher_group says what the voucher does; is_opening marks the opening balances and opening stock each yearly database starts with.
+    columns:
+      - name: voucher_type_id
+        data_tests: [unique, not_null]
+      - name: voucher_group
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Sale, Sale return, Purchase, Purchase return, Receipt, Payment, Journal, Opening balance, Opening stock, Post-dated, Other]
+
+  - name: fct_item_lines
+    description: >
+      One row per product line on sales, purchases, both kinds of return and opening stock, all databases; deleted and pending post-dated vouchers left out. fiscal_year is the database's year.
+      quantity is in transaction_unit with business signs (sales and purchases positive, returns negative); stock_quantity_change is in base units (+ in, - out).
+      Amounts mean the same for every voucher type and are negative on returns: taxable_amount before tax, total_amount = taxable + CGST + SGST + cess.
+      Voucher-level discounts (QPS, cash discount) are not on lines; they are in fct_ledger_postings.
+    columns:
+      - name: item_line_key
+        data_tests: [unique, not_null]
+      - name: product_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: product_id
+      - name: counterparty_account_id
+        description: Customer or supplier; empty on opening stock.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_account')
+                field: account_id
+      - name: voucher_type_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_voucher_type')
+                field: voucher_type_id
+      - name: voucher_date
+        data_tests: [not_null]
+
+  - name: fct_ledger_postings
+    description: One row per account per balance posting (both sides of each Focus line, zero amounts dropped), all databases; deleted and pending post-dated vouchers left out. debit_amount and credit_amount are both zero or more. fiscal_year is the database's year; opening postings carry the original bill date.
+    columns:
+      - name: posting_key
+        data_tests: [unique, not_null]
+      - name: account_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_account')
+                field: account_id
+      - name: voucher_type_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_voucher_type')
+                field: voucher_type_id

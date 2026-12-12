@@ -1,0 +1,73 @@
+# Builds the image and pushes it to GHCR. On a PR, rolls it out to ca-<org>-mcp-server-dev, because sign-in can only
+# be tested on a hosted server. On merge to main, also tags it :latest and rolls it out to ca-<org>-mcp-server-prod.
+# Signs in as sp-github-mcp-server-<env> (federated, no secret).
+name: image
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/<github-org>/mcp-server
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v7
+        with:
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ github.event_name == 'push' && format('{0}:latest', env.IMAGE) || '' }}
+
+  deploy-dev:
+    needs: build
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: deploy-dev
+    steps:
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID_DEV }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Roll out the new image
+        run: az containerapp update -n ca-<org>-mcp-server-dev -g rg-<org>-dev --image ${{ env.IMAGE }}:${{ github.sha }}
+
+  deploy-prod:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: deploy-prod
+    steps:
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID_PROD }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Roll out the new image
+        run: az containerapp update -n ca-<org>-mcp-server-prod -g rg-<org>-prod --image ${{ env.IMAGE }}:${{ github.sha }}

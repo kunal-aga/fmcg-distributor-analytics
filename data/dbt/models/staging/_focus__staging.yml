@@ -1,0 +1,85 @@
+version: 2
+
+# Keys repeat across yearly Focus databases, so uniqueness is tested on source_database plus the key.
+models:
+  - name: stg_focus__products
+    description: Products and product groups (Focus mr001). One row per product per database; the blank row MasterId 0 is dropped. mrp is the number before /- in the name. is_group marks group rows; parent_id is the product's group.
+    data_tests:
+      - unique:
+          column_name: "source_database || '-' || product_id"
+    columns:
+      - name: product_id
+        data_tests:
+          - not_null
+
+  - name: stg_focus__accounts
+    description: Customers, suppliers, ledger accounts and account groups (Focus mr000). is_group marks group rows; parent_id is the account's group. focus_account_type_code does not always agree with the group; seeds/ref_accounts.csv holds the curated type.
+    data_tests:
+      - unique:
+          column_name: "source_database || '-' || account_id"
+    columns:
+      - name: account_id
+        data_tests:
+          - not_null
+
+  - name: stg_focus__product_units
+    description: Bulk and base unit per product (Focus units). Also holds rows for IDs that are not products; joining to products drops them.
+    data_tests:
+      - unique:
+          column_name: "source_database || '-' || product_id"
+    columns:
+      - name: product_id
+        data_tests:
+          - not_null
+
+  - name: stg_focus__voucher_headers
+    description: One row per voucher (Focus header).
+    data_tests:
+      - unique:
+          column_name: "source_database || '-' || header_id"
+    columns:
+      - name: header_id
+        data_tests:
+          - not_null
+
+  - name: stg_focus__voucher_lines
+    description: One row per line of any voucher (Focus data). voucher_date is the voucher date, with a mistyped year moved into the database's fiscal_year (is_voucher_date_corrected; focus_voucher_date keeps Focus's date). Opening vouchers keep the original bill dates, which can be earlier than the fiscal year. is_stock_posting is set on almost every line, so stock movements also need product_id and an item line.
+    data_tests:
+      - unique:
+          column_name: "source_database || '-' || line_id"
+    columns:
+      - name: line_id
+        data_tests:
+          - not_null
+
+  - name: stg_focus__item_lines
+    description: Quantity, rate and tax per item line (Focus indta). Joins to voucher_lines on item_line_id. quantity and rate are in the line's unit (bulk if is_bulk_unit). input_n / output_n mean different things per voucher type; fct_item_lines maps them.
+    data_tests:
+      - unique:
+          column_name: "source_database || '-' || item_line_id"
+    columns:
+      - name: item_line_id
+        data_tests:
+          - not_null
+
+  - name: stg_focus__voucher_types
+    description: Voucher types (Focus vtypes).
+    data_tests:
+      - unique:
+          column_name: "source_database || '-' || voucher_type_id"
+    columns:
+      - name: voucher_type_id
+        data_tests:
+          - not_null
+
+  - name: stg_focus__product_gst
+    description: HSN code and the master's current GST rates per product (Focus u0001). Also holds rows for IDs that are not products. The rate actually charged is on each line (fct_item_lines.gst_rate) and often differs from the master's.
+    data_tests:
+      - unique:
+          column_name: "source_database || '-' || product_id"
+
+  - name: stg_focus__bill_references
+    description: Bill-wise references (Focus Refrn). One row per bill opened (is_new_bill) or amount set against a bill, on accounts kept bill by bill. A bill is account_id plus bill_id; its rows sum to what is still open. voucher_lines.bill_ref_id joins on bill_ref_id; one line can settle several bills.
+    data_tests:
+      - unique:
+          column_name: "source_database || '-' || bill_ref_id || '-' || bill_id"

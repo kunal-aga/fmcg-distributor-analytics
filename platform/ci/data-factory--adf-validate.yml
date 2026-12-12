@@ -1,0 +1,34 @@
+# Validates the factory JSON on every PR that touches it. No Azure sign-in needed.
+name: adf-validate
+
+on:
+  pull_request:
+    paths:
+      - adf/**
+      - build/**
+      - .github/workflows/adf-*.yml
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    env:
+      DEV_FACTORY_ID: /subscriptions/${{ vars.AZURE_SUBSCRIPTION_ID }}/resourceGroups/rg-<org>-dev/providers/Microsoft.DataFactory/factories/adf-<org>-dev
+    defaults:
+      run:
+        working-directory: build
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: build/package-lock.json
+
+      - run: npm ci
+
+      - name: Validate
+        run: npm run build validate "$GITHUB_WORKSPACE/adf" "$DEV_FACTORY_ID"

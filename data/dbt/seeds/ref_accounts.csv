@@ -1,0 +1,13 @@
+account_id,focus_account_name,account_name,account_type
+101,PURCHASES,Purchases (Ledger),Purchases
+102,SALES,Sales (Ledger),Sales
+103,CGST OUTPUT,CGST Output,Tax
+104,CASH,Cash (Customer),Bank/Cash
+105,BANK 1 CURRENT A/C,Bank 1,Bank/Cash
+106,UPI COLLECTIONS,UPI Collections,UPI
+107,SHOP RENT,Shop Rent,Expense
+201,CUSTOMER A PLATFORM,Customer A,Customer
+202,CORNER STORE B,Customer B,Customer
+301,SUPPLIER A AGENCIES,Supplier A,Supplier
+302,SUPPLIER B TRADERS,Supplier B,Supplier
+401,TRADER C,Trader C,Supplier + Customer

@@ -1,0 +1,9 @@
+product_id,focus_product_name,product_name,base_product_name,product_category,size_measure,size_unit
+1001,BRAND A SOAP 100G 40/-,Brand A Soap 100g 40/-,Brand A Soap,Soap,100,g
+1002,BRAND A SOAP 150G 55/-,Brand A Soap 150g 55/-,Brand A Soap,Soap,150,g
+1003,BRAND B BISCUIT 5/-,Brand B Biscuit 5/-,Brand B Biscuit,Biscuits,,
+1004,BRAND B BISCUIT 10/-,Brand B Biscuit 10/-,Brand B Biscuit,Biscuits,,
+1005,BRAND C TEA 250G 140/-,Brand C Tea 250g 140/-,Brand C Tea,Tea,250,g
+1006,BRAND D DETERGENT 1KG 120/-,Brand D Detergent 1kg 120/-,Brand D Detergent,Clothes washing,1,kg
+1007,BRAND E SHAMPOO SACHET 2/-,Brand E Shampoo Sachet 2/-,Brand E Shampoo,Shampoo,,
+1008,BRAND F COCONUT OIL 200ML 90/-,Brand F Coconut Oil 200ml 90/-,Brand F Coconut Oil,Hair oil,200,ml

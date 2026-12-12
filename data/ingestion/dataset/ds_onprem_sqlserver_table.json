@@ -1,0 +1,33 @@
+{
+    "name": "ds_onprem_sqlserver_table",
+    "properties": {
+        "type": "SqlServerTable",
+        "linkedServiceName": {
+            "referenceName": "ls_onprem_sqlserver",
+            "type": "LinkedServiceReference",
+            "parameters": {
+                "database_name": {
+                    "value": "@dataset().database_name",
+                    "type": "Expression"
+                }
+            }
+        },
+        "parameters": {
+            "database_name": {
+                "type": "string"
+            },
+            "table_name": {
+                "type": "string"
+            }
+        },
+        "typeProperties": {
+            "schema": "dbo",
+            "table": {
+                "value": "@dataset().table_name",
+                "type": "Expression"
+            }
+        },
+        "schema": [],
+        "annotations": []
+    }
+}

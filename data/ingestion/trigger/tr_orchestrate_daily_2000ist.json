@@ -1,0 +1,30 @@
+{
+    "name": "tr_orchestrate_daily_2000ist",
+    "properties": {
+        "description": "Runs pl_orchestrate Monday to Saturday at 20:00 IST (not Sunday). Stopped in Git; adf-deploy starts it in prod only.",
+        "runtimeState": "Stopped",
+        "pipelines": [
+            {
+                "pipelineReference": {
+                    "referenceName": "pl_orchestrate",
+                    "type": "PipelineReference"
+                }
+            }
+        ],
+        "type": "ScheduleTrigger",
+        "typeProperties": {
+            "recurrence": {
+                "frequency": "Week",
+                "interval": 1,
+                "startTime": "2026-10-30T00:00:00",
+                "timeZone": "India Standard Time",
+                "schedule": {
+                    "weekDays": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+                    "hours": [20],
+                    "minutes": [0]
+                }
+            }
+        },
+        "annotations": []
+    }
+}

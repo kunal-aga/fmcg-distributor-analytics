@@ -1,0 +1,36 @@
+distributor_dbt:
+  target: "{{ env_var('DBT_TARGET', 'local') }}"
+  outputs:
+    # All targets read the storage account from STORAGE_ACCOUNT (storage<org><env>).
+    # local: a laptop, signed in with az login.
+    local:
+      type: duckdb
+      path: ":memory:" # nothing is kept locally: raw data is read from storage and results are written back
+      extensions:
+        - azure
+      secrets:
+        - type: azure
+          provider: credential_chain
+          account_name: "{{ env_var('STORAGE_ACCOUNT') }}"
+    # dev and prod: the Azure job caj-<org>-dbt-<env>, signed in as its user-assigned identity.
+    # credential_chain doesn't pick that identity up, so name it by client ID.
+    dev:
+      type: duckdb
+      path: ":memory:"
+      extensions:
+        - azure
+      secrets:
+        - type: azure
+          provider: managed_identity
+          client_id: "{{ env_var('AZURE_CLIENT_ID') }}"
+          account_name: "{{ env_var('STORAGE_ACCOUNT') }}"
+    prod:
+      type: duckdb
+      path: ":memory:"
+      extensions:
+        - azure
+      secrets:
+        - type: azure
+          provider: managed_identity
+          client_id: "{{ env_var('AZURE_CLIENT_ID') }}"
+          account_name: "{{ env_var('STORAGE_ACCOUNT') }}"

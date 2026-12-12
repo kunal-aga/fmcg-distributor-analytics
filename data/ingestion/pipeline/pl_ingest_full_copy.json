@@ -1,0 +1,96 @@
+{
+    "name": "pl_ingest_full_copy",
+    "properties": {
+        "description": "Full copy of each table in table_list from the on-prem SQL Server to focus-erp-data-raw as Parquet.",
+        "folder": {
+            "name": "ingest"
+        },
+        "parameters": {
+            "database_name": {
+                "type": "string",
+                "defaultValue": "Focus5077"
+            },
+            "table_list": {
+                "type": "array",
+                "defaultValue": ["data", "indta", "header", "header2", "mr000", "mr001", "units", "vtypes", "Refrn", "u0000", "u0001", "u0017"]
+            }
+        },
+        "activities": [
+            {
+                "name": "foreach_table",
+                "type": "ForEach",
+                "typeProperties": {
+                    "items": {
+                        "value": "@pipeline().parameters.table_list",
+                        "type": "Expression"
+                    },
+                    "activities": [
+                        {
+                            "name": "copy_table",
+                            "type": "Copy",
+                            "userProperties": [
+                                {
+                                    "name": "table_name",
+                                    "value": "@item()"
+                                }
+                            ],
+                            "policy": {
+                                "timeout": "0.00:30:00",
+                                "retry": 0
+                            },
+                            "inputs": [
+                                {
+                                    "referenceName": "ds_onprem_sqlserver_table",
+                                    "type": "DatasetReference",
+                                    "parameters": {
+                                        "database_name": {
+                                            "value": "@pipeline().parameters.database_name",
+                                            "type": "Expression"
+                                        },
+                                        "table_name": {
+                                            "value": "@item()",
+                                            "type": "Expression"
+                                        }
+                                    }
+                                }
+                            ],
+                            "outputs": [
+                                {
+                                    "referenceName": "ds_storage_raw_parquet",
+                                    "type": "DatasetReference",
+                                    "parameters": {
+                                        "database_name": {
+                                            "value": "@pipeline().parameters.database_name",
+                                            "type": "Expression"
+                                        },
+                                        "table_name": {
+                                            "value": "@item()",
+                                            "type": "Expression"
+                                        },
+                                        "load_time": {
+                                            "value": "@concat(formatDateTime(pipeline().TriggerTime, 'yyyyMMdd'), 'T', formatDateTime(pipeline().TriggerTime, 'HHmmss'), 'Z')",
+                                            "type": "Expression"
+                                        }
+                                    }
+                                }
+                            ],
+                            "typeProperties": {
+                                "source": {
+                                    "type": "SqlServerSource"
+                                },
+                                "sink": {
+                                    "type": "ParquetSink",
+                                    "storeSettings": {
+                                        "type": "AzureBlobFSWriteSettings",
+                                        "blockSizeInMB": 4
+                                    }
+                                }
+                            }
+                        }
+                    ]
+                }
+            }
+        ],
+        "annotations": []
+    }
+}

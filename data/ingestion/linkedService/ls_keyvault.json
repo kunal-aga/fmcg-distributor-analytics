@@ -1,0 +1,10 @@
+{
+    "name": "ls_keyvault",
+    "properties": {
+        "type": "AzureKeyVault",
+        "typeProperties": {
+            "baseUrl": "https://kv-<org>-dev.vault.azure.net/"
+        },
+        "annotations": []
+    }
+}

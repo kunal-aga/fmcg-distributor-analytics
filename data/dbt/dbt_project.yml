@@ -1,0 +1,25 @@
+name: distributor_dbt
+profile: distributor_dbt
+
+# Folders match schemas: models/staging -> staging, models/warehouse -> warehouse, models/marts -> marts.
+# Defaults are set here; models carry no config of their own.
+# Warehouse and marts are written to storage as az://focus-erp-data-analytics/<folder>/<model>.parquet,
+# overwritten on every build (storage account from profiles.yml). Staging models are views and are not stored.
+# location is quoted twice so dbt keeps {{ this.identifier }} as text here and fills it in when each model runs.
+models:
+  distributor_dbt:
+    +materialized: external
+    staging:
+      +schema: staging
+      +materialized: view
+    warehouse:
+      +schema: warehouse
+      +location: "az://focus-erp-data-analytics/warehouse/{{ '{{ this.identifier }}' }}.parquet"
+    marts:
+      +schema: marts
+      +location: "az://focus-erp-data-analytics/marts/{{ '{{ this.identifier }}' }}.parquet"
+
+# Curated reference CSVs in seeds/ load into schema seeds.
+seeds:
+  distributor_dbt:
+    +schema: seeds

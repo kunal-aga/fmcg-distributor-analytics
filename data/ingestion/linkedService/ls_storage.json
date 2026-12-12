@@ -1,0 +1,10 @@
+{
+    "name": "ls_storage",
+    "properties": {
+        "type": "AzureBlobFS",
+        "typeProperties": {
+            "url": "https://storage<org>dev.dfs.core.windows.net/"
+        },
+        "annotations": []
+    }
+}
